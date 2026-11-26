@@ -12,14 +12,14 @@ function __exercism__api_call
     set -e argv[-1]
 
     set user_agent "exercism_cli_fish_wrapper/0.1"
-    if test -r $XDG_CONFIG_HOME/exercism/user_agent
-        set user_agent (cat $XDG_CONFIG_HOME/exercism/user_agent)
+    if test -r $XDG_CONFIG_HOME/exercism/user.agent
+        set user_agent (cat $XDG_CONFIG_HOME/exercism/user.agent)
     end
 
     set Headers -H (__exercism__api_auth_header) -H "User-Agent: $user_agent"
 
     set curl_opts --silent --include --location --write-out '\n%{response_code}'
-    set -q _flag_verbose; and set curl_opts $curl_opts --verbose
+    set -q _flag_verbose; and set --append curl_opts --verbose
     set curl_opts $curl_opts $argv
 
     if set -q _flag_verbose
@@ -44,9 +44,6 @@ function __exercism__api_call
     else if test $response_code -eq 429
         echo "Error 429: take a break for a while." >&2
         return 1
-    else if test $response_code -ge 400
-        echo "Error $response_code: cannot fetch $uri" >&2
-        return 2
     end
 
     printf '%s\n' $output | begin
@@ -61,6 +58,17 @@ function __exercism__api_call
                 set --append body $line
             end
         end
+    end
+
+    if test $response_code -ge 400
+        begin
+            echo "Error $response_code: cannot fetch $uri"
+            echo ==========
+            string collect $header
+            echo ----------
+            string collect $body | pup
+        end >&2
+            return 2
     end
 
     string collect $body

@@ -411,7 +411,7 @@ function __exercism__github__review -a repo num
                 x:type/ci x:type/docs x:type/coding x:type/docker x:type/content \
                 ready-to-translate
         ); or return
-        if test (count $labels) -gt 0
+        if test (count $labels) -gt 0; and test $labels[1] != ""
             set edit_cmd gh pr edit $pr
             for label in $labels
                 set edit_cmd $edit_cmd --add-label $label
