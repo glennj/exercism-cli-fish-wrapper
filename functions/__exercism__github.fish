@@ -4,6 +4,7 @@ function __exercism__github
 Exercism github subcommands.
 
   audit <cmd>             Audit state of exercism repos
+  codeowners <R>          Show the CODEOWNERS file for repo R
   issues                  List my open exercism issues
   maintainer-status <R>   Display the ruleset and topics for repo R
   notifications           Show your Github notifications
@@ -33,6 +34,12 @@ Exercism github subcommands.
                 return 1
             end
             __exercism__github_audit $argv[2..]
+
+        case codeowners
+            set url https://raw.githubusercontent.com/exercism/{$argv[2]}/refs/heads/main/.github/CODEOWNERS
+            echo $url
+            curl -so- $url
+            return
 
         case review
             if test (count $argv) -lt 3

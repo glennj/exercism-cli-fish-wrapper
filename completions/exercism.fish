@@ -103,6 +103,7 @@ complete -f -c exercism -n "__fish_seen_subcommand_from unimplemented" -s s -l s
 
 # github sub-subcommands
 complete -f -c exercism -n "__fish_seen_subcommand_from github" -a audit -d "Perform some audits of Exercism repos"
+complete -f -c exercism -n "__fish_seen_subcommand_from github" -a codeowners -d "Show the CODEOWNERS file for the repo"
 complete -f -c exercism -n "__fish_seen_subcommand_from github" -a issues -d "List my open Exercism issues"
 complete -f -c exercism -n "__fish_seen_subcommand_from github" -a maintainer-status -d "Display ruleset and topics for repo"
 complete -f -c exercism -n "__fish_seen_subcommand_from github" -a notifications -d "Recreate the Github notifications page"
