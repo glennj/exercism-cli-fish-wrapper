@@ -37,10 +37,6 @@ Options
     set labels Track,Joined,Concepts,Exercises,Progress,Bar
     set -q _flag_students; and set labels "$labels,Students"
 
-    # Having to query each slug page individually is slow.
-    # Show progress with dots.
-    set -q _flag_students; and printf . >&2
-
     __exercism__tracks__get_info $show_all \
     | while read -d , -a fields
         set bar (string repeat -n (math "floor($bar_wid * $fields[-1] / 100)") '=')
@@ -48,11 +44,13 @@ Options
         string join ',' $fields (printf '%-*s' (math $bar_wid + 1) "$bar$suffix")
     end \
     | if set -q _flag_students
-        while read -d , slug rest
-            printf . >&2
-            printf '%s,%s,"%s"\n' $slug $rest (__exercism__tracks__students $slug)
-        end
-        echo >&2
+        set f (status current-filename)
+        gum spin --title 'Getting student counts...' -- fish -c "
+            source $f
+            while read -d , slug rest
+                printf '%s,%s,\"%s\"\n' \$slug \$rest (__exercism__tracks__students \$slug)
+            end
+        "
     else
         cat
     end \
@@ -66,10 +64,20 @@ function __exercism__tracks__students -a slug
         echo "This uses pup to parse HTML: https://github.com/ericchiang/pup" >&2
         return 1
     end
-    sleep 1
-    curl -s https://exercism.org/tracks/(string replace -a '"' '' $slug) \
-    | pup 'div.students span text{}' \
-    | string match -r '\b[\d,]+\b'
+    set slug (string replace -a '"' '' $slug)
+    set count (__exercism__tracks__cache_dir)/{$slug}/students.json
+    set fetch_students true
+    if test -r $count
+        set fetch_students (jq '(.date | fromdate) < (now - 86400 * 30)' $count)
+    end
+    if test $fetch_students = "true"
+        curl -s https://exercism.org/tracks/{$slug} \
+        | pup 'div.students span text{}' \
+        | string match -r '\b[\d,]+\b' \
+        | jq -rR '{"date": (now | todate), "count": .}' > $count
+    end
+
+    jq -r .count $count
 end
 
 function __exercism__tracks__cache_dir
@@ -98,13 +106,15 @@ function __exercism__tracks__get_configs -a force
         set track_slugs (__exercism__tracks__get_info --slug)
     end
 
-    for slug in $track_slugs
-        set track_dir $cache_dir/$slug
-        set url https://raw.githubusercontent.com/exercism/{$slug}/refs/heads/main/config.json
-        mkdir -p $track_dir
-        printf "."
-        curl --output $track_dir/config.json --silent --location $url
-    end
+    printf '%s\n' $track_slugs \
+    | gum spin --title 'Getting track configs...' -- fish -c "
+        while read slug
+            set track_dir $cache_dir/\$slug
+            set url https://raw.githubusercontent.com/exercism/{\$slug}/refs/heads/main/config.json
+            mkdir -p \$track_dir
+            curl --output \$track_dir/config.json --silent --location \$url
+        end
+    "
     echo
     date '+%s' > $last_download
 end
@@ -133,7 +143,7 @@ function __exercism__tracks__get_slugs
     set with_topics false
     set -q _flag_topics; and set with_topics true
 
-    gh api graphql --paginate -f query='
+    gum spin --title 'Getting track slugs...' -- gh api graphql --paginate -f query='
       query($endCursor: String) {
         organization(login: "exercism") {
           repositories(first: 50, isArchived: false, privacy: PUBLIC, after: $endCursor) {
